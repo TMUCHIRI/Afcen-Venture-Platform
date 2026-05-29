@@ -1,0 +1,103 @@
+// prisma/schema.prisma
+//
+// SQLite is used so there's zero setup — just a file on disk.
+// Swap to `postgresql` and update DATABASE_URL for production.
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ─── Builder ─────────────────────────────────────────────────────────────────
+// The person running ventures. Every object below carries builderId so data
+// is always scoped to one builder (tenant isolation).
+
+model Builder {
+  id        String    @id @default(cuid())
+  name      String
+  ventures  Venture[]
+  createdAt DateTime  @default(now())
+}
+
+// ─── Venture ─────────────────────────────────────────────────────────────────
+// The central domain object. One business a builder is running.
+// status transitions: pending_approval → active | pricing_rejected
+
+model Venture {
+  id           String     @id @default(cuid())
+  builderId    String
+  builder      Builder    @relation(fields: [builderId], references: [id])
+
+  // What the venture is about
+  commodity    String
+  location     String
+  quantity     Int
+  quantityUnit String     @default("crate")
+
+  // Pricing state — only populated after approval
+  approvedPriceLow  Float?
+  approvedPriceHigh Float?
+  currency          String @default("GHS")
+
+  // Lifecycle
+  status       String     @default("pending_approval")
+  // pending_approval | active | pricing_rejected
+
+  approvals    Approval[]
+  agentRuns    AgentRun[]
+
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+// ─── Approval ────────────────────────────────────────────────────────────────
+// An agent proposes an action; it is held here until a human decides.
+// Approved actions change Venture state. Rejected ones do not.
+
+model Approval {
+  id         String    @id @default(cuid())
+  ventureId  String
+  venture    Venture   @relation(fields: [ventureId], references: [id])
+
+  type       String
+  // price_proposal | listing_publish | outreach_send (extensible)
+
+  payload    String    // JSON — the proposed action details
+  status     String    @default("pending")
+  // pending | approved | rejected
+
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+}
+
+// ─── AgentRun ─────────────────────────────────────────────────────────────────
+// Full audit trail of every AI action: inputs, tool calls, output.
+// Required for trust and observability.
+
+model AgentRun {
+  id        String   @id @default(cuid())
+  ventureId String
+  venture   Venture  @relation(fields: [ventureId], references: [id])
+
+  inputs    String   // JSON — what the agent received
+  toolCalls String   // JSON — which tools were called and their results
+  output    String   // JSON — what the agent produced
+
+  durationMs Int     @default(0)
+  createdAt  DateTime @default(now())
+}
+
+// ─── TelemetryEvent ───────────────────────────────────────────────────────────
+// Anonymised signals — no PII ever. Name, phone, or precise identity
+// must never appear here. Only aggregated market signals.
+
+model TelemetryEvent {
+  id        String   @id @default(cuid())
+  type      String
+  payload   String   // JSON — anonymised only
+  emittedAt DateTime @default(now())
+}

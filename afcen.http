@@ -1,0 +1,62 @@
+# afcen.http
+# Requires the VS Code "REST Client" extension (humao.rest-client)
+# Click "Send Request" above any ### block to run it.
+#
+# WORKFLOW:
+#   1. Run "Send Message" — copy the approvalId from the response
+#   2. Paste it into @approvalId below
+#   3. Run either "Approve" or "Reject"
+#
+# LOST YOUR approvalId? Run "List pending approvals" to get it back.
+
+@base       = http://localhost:3000
+@builderId  = builder_ama_001
+@approvalId = PASTE_APPROVAL_ID_HERE
+@ventureId  = PASTE_VENTURE_ID_HERE
+
+###
+# ── 1. Send a builder message ─────────────────────────────────────────────────
+POST {{base}}/message
+Content-Type: application/json
+
+{
+  "builderId": "{{builderId}}",
+  "builderName": "Ama",
+  "message": "I have 80 crates of tomatoes in Tamale, what should I charge?"
+}
+
+###
+# ── 2. List pending approvals (use this to recover a lost approvalId) ─────────
+GET {{base}}/approvals?status=pending
+
+###
+# ── 3. Inspect one approval by ID ─────────────────────────────────────────────
+GET {{base}}/approvals/{{approvalId}}
+
+###
+# ── 4a. APPROVE the price proposal ───────────────────────────────────────────
+POST {{base}}/approvals/{{approvalId}}/approve
+
+###
+# ── 4b. REJECT the price proposal ────────────────────────────────────────────
+POST {{base}}/approvals/{{approvalId}}/reject
+
+###
+# ── 5. Check venture state ────────────────────────────────────────────────────
+GET {{base}}/ventures/{{ventureId}}
+
+###
+# ── 6. List all ventures for a builder ───────────────────────────────────────
+GET {{base}}/ventures?builderId={{builderId}}
+
+###
+# ── Signal API: market prices ─────────────────────────────────────────────────
+GET http://localhost:3001/v1/market-prices?commodity=tomato&market=tamale
+
+###
+# ── Signal API: demand signals ───────────────────────────────────────────────
+GET http://localhost:3001/v1/demand-signals?commodity=tomato&region=tamale
+
+###
+# ── Signal API: weather ───────────────────────────────────────────────────────
+GET http://localhost:3001/v1/weather?location=tamale
